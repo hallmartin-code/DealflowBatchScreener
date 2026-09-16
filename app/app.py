@@ -14,7 +14,6 @@ sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != _ROOT / "app"]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-import hmac  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 import pandas as pd  # noqa: E402
@@ -84,40 +83,6 @@ ORIGIN_FIELDS = ["preferred_sectors", "excluded_sectors", "preferred_subsectors"
 
 settings = get_settings()
 state = st.session_state
-
-
-# ------------------------------------------------------------------------------ access control
-
-
-def _password_gate() -> None:
-    secret = settings.app_password
-    if secret is None and settings.public_deployment:
-        ui.brand()
-        st.error("This deployment is public but DBS_APP_PASSWORD is not set. Uploads are disabled until an "
-                 "access password is configured.")
-        st.stop()
-    if secret is None or state.get("authenticated"):
-        return
-    _left, middle, _right = st.columns([1, 1.6, 1])
-    with middle:
-        ui.brand(None)
-        card = ui.hero("Secure access", "Dealflow Batch", "Investor Screen",
-                       "Screen an entire dealflow batch against an investor mandate and get a ranked, "
-                       "explained one-page PDF.")
-        with card.form("login", border=False):
-            password = st.text_input("Access password", type="password")
-            submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
-        if submitted and password and hmac.compare_digest(password, secret.get_secret_value()):
-            state.authenticated = True
-            st.rerun()
-        elif submitted:
-            card.error("Incorrect password.")
-        ui.disclosure("Confidential dealflow. Access is limited to TEN Capital Network users.", card)
-        ui.footer()
-    st.stop()
-
-
-_password_gate()
 
 
 # ------------------------------------------------------------------------------ state helpers

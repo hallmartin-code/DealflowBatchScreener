@@ -18,8 +18,6 @@ os.environ.setdefault("DBS_LOG_LEVEL", "WARNING")
 # Tests never call the real API, even when a local .env enables it.
 os.environ["DBS_LLM_ENABLED"] = "false"
 os.environ["DBS_NOTIFY_ENABLED"] = "false"
-os.environ.pop("DBS_APP_PASSWORD", None)
-os.environ["DBS_PUBLIC_DEPLOYMENT"] = "false"
 
 from app.config import load_config  # noqa: E402
 from app.extraction.records import finalize_record  # noqa: E402

@@ -78,21 +78,6 @@ def test_override_form_records_override(prepared):
     assert saved.overrides[-1].reason == "Strong founder referral"
 
 
-def test_public_deployment_requires_password(monkeypatch):
-    from app.config import get_settings
-
-    monkeypatch.setenv("DBS_PUBLIC_DEPLOYMENT", "true")
-    monkeypatch.delenv("DBS_APP_PASSWORD", raising=False)
-    get_settings.cache_clear()
-    try:
-        at = _app({})
-        at.run()
-        assert at.error and "DBS_APP_PASSWORD" in at.error[0].value
-        assert not at.file_uploader
-    finally:
-        get_settings.cache_clear()
-
-
 def test_ui_theme_renders_brand_and_steps(prepared):
     batch, run = prepared
     at = _app({"batch": batch, "profile": run.investor, "run": run, "step": STEPS[4]})

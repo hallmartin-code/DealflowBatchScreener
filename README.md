@@ -188,20 +188,19 @@ health check `/_stcore/health`). `.railwayignore` keeps `.env` and outputs out o
 
 ```bash
 railway init --name dealflow-batch-screener
-railway add --service web -v "ANTHROPIC_API_KEY=..." -v DBS_LLM_ENABLED=true     -v "DBS_APP_PASSWORD=..." -v DBS_PUBLIC_DEPLOYMENT=true
+railway add --service web -v "ANTHROPIC_API_KEY=..." -v DBS_LLM_ENABLED=true
 railway up --service web --detach
 railway domain --service web
 ```
 
 Rotate the key with `railway variables --service web --set "ANTHROPIC_API_KEY=<new key>"` (this redeploys).
-The app refuses to start its UI on a public deployment without `DBS_APP_PASSWORD`.
+The app is open: there is no login, so anyone with the URL can run screens (which use the Anthropic key and send the results email).
 
 ## Security
 
 * Uploads: extension + magic-byte validation, size limit (`config/screening.toml`, Streamlit `maxUploadSize`),
   sanitized names, private temporary folder deleted after reading, ZIP path-traversal / bomb / member-count checks.
-* No public API: the only interface is the Streamlit app (bind to localhost by default). The Procfile marks the
-  deployment public, and the app then refuses to run until `DBS_APP_PASSWORD` is set.
+* No public API: the only interface is the Streamlit app. The deployed app has no login; anyone with the URL can use it.
 * Secrets only from environment variables / `.env` (see `.env.example`).
 * Logs never contain deck text unless `DBS_DEBUG_LOG_TEXT=true`.
 * Exported spreadsheet cells are neutralized against formula injection. Deck text is never exported.
@@ -210,8 +209,6 @@ The app refuses to start its UI on a public deployment without `DBS_APP_PASSWORD
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DBS_APP_PASSWORD` | unset | password gate for the UI |
-| `DBS_PUBLIC_DEPLOYMENT` | `false` | set by the Procfile; the UI refuses to run without a password |
 | `DBS_LLM_ENABLED` | `false` | enable Claude analysis |
 | `ANTHROPIC_API_KEY` | unset | API key (server-side only) |
 | `DBS_LLM_MODEL` | `claude-opus-5` | model id |

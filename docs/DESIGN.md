@@ -201,5 +201,5 @@ Uploads are validated by extension *and* magic bytes, size-limited, written unde
 per-session temporary directory with sanitized names and removed afterwards. ZIP members are
 checked for path traversal, count, and total uncompressed size. The logging filter drops deck
 text unless `DBS_DEBUG_LOG_TEXT=true`. Secrets come only from environment variables. An
-optional `DBS_APP_PASSWORD` gates the UI. Exported spreadsheet cells are neutralized against
+UI has no login (open access by decision). Exported spreadsheet cells are neutralized against
 formula injection. LLM use requires `DBS_LLM_ENABLED=true`, an API key, and per-run consent.

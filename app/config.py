@@ -54,15 +54,12 @@ class Settings(BaseSettings):
     public_url: str | None = Field(default=None, validation_alias=AliasChoices("DBS_PUBLIC_URL",
                                                                               "RAILWAY_PUBLIC_DOMAIN"))
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
-    app_password: SecretStr | None = None
-    #: Set on any internet-facing deployment; the UI then refuses to run without a password.
-    public_deployment: bool = False
     debug_log_text: bool = False
     log_level: str = "INFO"
     config_path: Path = DEFAULT_CONFIG_PATH
     cache_dir: Path | None = None
 
-    @field_validator("anthropic_api_key", "app_password", "resend_api_key", mode="before")
+    @field_validator("anthropic_api_key", "resend_api_key", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
