@@ -1,0 +1,82 @@
+# Dealflow Batch Screener — screening configuration.
+# Every number here is used by deterministic Python code. Changing it changes results,
+# so the file's SHA-256 is recorded in each run manifest.
+
+[weights]
+thesis = 20
+sector = 15
+stage = 15
+check_round = 15
+traction = 15
+geography = 5
+business_model = 5
+market = 5
+strategic = 5
+
+[scoring]
+# Fraction of a component's points awarded when the investor configured the criterion
+# but the company data is missing. Missing data is neutral, not negative.
+missing_credit = 0.5
+# Adjusted = Raw * (floor + (1 - floor) * DataConfidence)
+confidence_floor = 0.6667
+
+[confidence_factors]
+VERIFIED = 1.0
+HIGH_CONFIDENCE = 0.9
+INFERRED = 0.6
+CONFLICTING = 0.4
+MISSING = 0.0
+
+[classification]
+a_threshold = 75
+a_min_confidence = 0.60
+b_threshold = 60
+c_threshold = 45
+hold_confidence = 0.40
+# HOLD when this many critical fields are missing.
+hold_missing_critical = 2
+critical_fields = ["sector", "stage", "amount_raising"]
+low_evidence_confidence = 0.60
+
+[normalization]
+# Relative difference above which two numeric values for one field are CONFLICTING.
+conflict_tolerance = 0.10
+base_currency = "USD"
+
+# Static FX rates to USD. Converted values are labeled with the rate used.
+[fx_to_usd]
+USD = 1.0
+EUR = 1.08
+GBP = 1.27
+CAD = 0.73
+AUD = 0.66
+CHF = 1.13
+SEK = 0.095
+NOK = 0.093
+DKK = 0.145
+INR = 0.012
+SGD = 0.74
+JPY = 0.0067
+ILS = 0.27
+BRL = 0.18
+NZD = 0.60
+
+[plausibility]
+max_startup_revenue = 2_000_000_000
+min_valuation = 100_000
+max_valuation = 20_000_000_000
+max_raise = 2_000_000_000
+
+[duplicates]
+name_similarity = 92
+name_similarity_with_founder = 80
+
+[portfolio]
+conflict_overlap = 0.30
+review_overlap = 0.12
+
+[limits]
+max_file_mb = 50
+max_zip_members = 500
+max_zip_uncompressed_mb = 1024
+max_rows = 20000

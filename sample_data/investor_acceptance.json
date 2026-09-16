@@ -1,0 +1,74 @@
+{
+  "name": "Synthetic Seed Fund (acceptance test)",
+  "investor_type": "Venture fund",
+  "mandate_summary": "Seed–Series A B2B software in the United States; $250K–$1M checks into $1M–$5M rounds; commercial traction required.",
+  "criteria": {
+    "preferred_sectors": [
+      "B2B Software"
+    ],
+    "excluded_sectors": [
+      "Biotech / Therapeutics",
+      "Medical Devices"
+    ],
+    "preferred_subsectors": [],
+    "preferred_stages": [
+      "Seed",
+      "Series A"
+    ],
+    "min_raise": 1000000.0,
+    "max_raise": 5000000.0,
+    "min_check": 250000.0,
+    "max_check": 1000000.0,
+    "lead_preference": "Either",
+    "geographic_focus": [
+      "United States"
+    ],
+    "min_revenue": null,
+    "traction_required": true,
+    "min_market_size": 1000000000.0,
+    "business_models": [],
+    "excluded_business_models": [],
+    "customer_type_preference": [
+      "B2B"
+    ],
+    "product_type_preference": [
+      "Software"
+    ],
+    "regulatory_tolerance": null,
+    "capital_intensity_tolerance": null,
+    "min_ownership_pct": null,
+    "follow_on_reserve_pct": null,
+    "time_horizon_years": null,
+    "liquidity_objectives": null,
+    "return_objectives": null,
+    "strategic_priorities": [],
+    "key_terms": [
+      "workflow automation",
+      "vertical SaaS",
+      "B2B Software"
+    ],
+    "origins": {},
+    "hard_filters": [
+      "Sector mismatch",
+      "Excluded sector",
+      "Stage mismatch",
+      "Geography mismatch",
+      "Raise outside mandate",
+      "Check size mismatch",
+      "No commercial traction"
+    ],
+    "inferred_exclusions": {}
+  },
+  "thesis_text": "We invest in B2B software companies from Seed through Series A in the United States. We write checks of $250K to $1M in rounds of $1M-$5M. Companies must have commercial traction. We do not invest in biotech or medical devices. We prefer vertical SaaS and workflow automation.",
+  "thesis": null,
+  "portfolio": [
+    {
+      "name": "PayablesPro",
+      "sector": "Fintech",
+      "subsector": null,
+      "description": "Accounts payable automation software for mid-market finance teams",
+      "website": null,
+      "customer_type": null
+    }
+  ]
+}

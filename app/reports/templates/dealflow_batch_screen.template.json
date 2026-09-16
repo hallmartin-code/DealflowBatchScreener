@@ -1,0 +1,225 @@
+{
+  "template_id": "dealflow_batch_screen",
+  "version": "1.0.0",
+  "title": "DEALFLOW BATCH SCREEN",
+  "document_title": "Dealflow Batch Screen",
+  "purpose": "One-page investor summary of a screened dealflow batch: who the investor is, how the batch performed against the mandate, which companies to review first, why others were screened out, what data needs diligence, and the recommended next step.",
+  "page": {
+    "size": "US Letter",
+    "orientation": "portrait",
+    "width_pt": 612,
+    "height_pt": 792,
+    "margins_pt": {"left": 36, "right": 36, "top": 30, "bottom": 58},
+    "column_gap_pt": 12,
+    "left_column_pt": 258,
+    "max_pages": 1,
+    "font_family": "Open Sans",
+    "palette": {"heading": "#1F3864", "accent": "#2E75B6", "ink": "#1F2328", "secondary_ink": "#4A5360",
+                "rule": "#D9DDE3", "zebra": "#F5F7FA", "callout": "#EEF3FA"},
+    "priority_colors": {"PRIORITY A": "#1F3864", "PRIORITY B": "#2E75B6", "PRIORITY C": "#7FA7D6",
+                        "HOLD": "#C98A1B", "PASS": "#D5D9DF"}
+  },
+  "header": {
+    "title": {"text": "DEALFLOW BATCH SCREEN", "font": "Open Sans Bold", "size_pt": 18, "color": "heading"},
+    "subtitle": {
+      "size_pt": 7.5,
+      "separator": " · ",
+      "fields": [
+        {"key": "investor_name", "label": "Investor", "source": "investor.name", "format": "text", "placeholder": "[Investor name]", "required": true},
+        {"key": "screen_date", "label": "Screened", "source": "manifest.created_at", "format": "date:%B %d, %Y", "prefix": "screened ", "placeholder": "[Screen date]", "required": true},
+        {"key": "companies_screened", "label": "Companies", "source": "summary.total_companies", "format": "integer", "suffix": " companies", "placeholder": "[N]", "required": true},
+        {"key": "source_files", "label": "Sources", "source": "manifest.input_files[].name", "format": "list:3", "prefix": "from ", "placeholder": "[source files]", "empty_text": "uploaded files", "required": true},
+        {"key": "run_id", "label": "Run", "source": "manifest.run_id", "format": "text", "prefix": "run ", "placeholder": "[run id]", "required": true},
+        {"key": "analysis_mode", "label": "Analysis", "source": "manifest.llm_model", "format": "flag", "text_when_true": "analysis assisted by {model}", "placeholder": "[analysis assisted by model, if used]", "required": false}
+      ]
+    }
+  },
+  "sections": [
+    {
+      "id": "investor_profile",
+      "title": "INVESTOR PROFILE",
+      "row": 1,
+      "column": "left",
+      "type": "key_value",
+      "description": "The mandate the batch was screened against. Values come only from the investor profile; unset criteria show the empty text.",
+      "label_width_pt": 64,
+      "max_value_chars": 220,
+      "fields": [
+        {"key": "investor_type", "label": "Investor type", "source": "investor.investor_type", "format": "text", "placeholder": "[Investor type]", "empty_text": "Not provided"},
+        {"key": "mandate", "label": "Mandate", "source": "investor.mandate_summary | investor.thesis_text", "format": "text", "max_chars": 150, "placeholder": "[Mandate summary]", "empty_text": "Not provided"},
+        {"key": "preferred_sectors", "label": "Preferred sectors", "source": "criteria.preferred_sectors", "format": "list", "placeholder": "[Preferred sectors]", "empty_text": "Any"},
+        {"key": "excluded_sectors", "label": "Excluded", "source": "criteria.excluded_sectors", "format": "list", "placeholder": "[Excluded sectors]", "empty_text": "None"},
+        {"key": "stages", "label": "Stage", "source": "criteria.preferred_stages", "format": "stage_range", "placeholder": "[Stage range]", "empty_text": "Any"},
+        {"key": "check_range", "label": "Check range", "source": "criteria.min_check, criteria.max_check", "format": "money_range", "placeholder": "[$ min–$ max]", "empty_text": "Any"},
+        {"key": "round_size", "label": "Round size", "source": "criteria.min_raise, criteria.max_raise", "format": "money_range", "placeholder": "[$ min–$ max]", "empty_text": "Any"},
+        {"key": "geography", "label": "Geography", "source": "criteria.geographic_focus", "format": "list", "placeholder": "[Geographic focus]", "empty_text": "Any"},
+        {"key": "traction", "label": "Traction", "source": "criteria.traction_required, criteria.min_revenue", "format": "traction_requirement", "placeholder": "[Required / Not required; revenue minimum]", "empty_text": "Not required"},
+        {"key": "hard_filters", "label": "Hard filters", "source": "criteria.hard_filters", "format": "list", "placeholder": "[Hard filters enforced]", "empty_text": "None"}
+      ]
+    },
+    {
+      "id": "batch_summary",
+      "title": "BATCH SUMMARY",
+      "row": 1,
+      "column": "right",
+      "type": "kpi_panel",
+      "description": "Batch-level outcome of the screen. Counts exclude records flagged as duplicates.",
+      "tiles": [
+        {"key": "companies_screened", "label": "Companies screened", "source": "summary.total_companies", "format": "integer", "placeholder": "[N]"},
+        {"key": "priority_a", "label": "Priority A", "source": "summary.priority_counts['PRIORITY A']", "format": "integer", "placeholder": "[N]"},
+        {"key": "priority_b", "label": "Priority B", "source": "summary.priority_counts['PRIORITY B']", "format": "integer", "placeholder": "[N]"},
+        {"key": "hold", "label": "Hold", "source": "summary.priority_counts['HOLD']", "format": "integer", "placeholder": "[N]"},
+        {"key": "pass", "label": "Pass", "source": "summary.priority_counts['PASS']", "format": "integer", "placeholder": "[N]"},
+        {"key": "median_fit", "label": "Median fit score", "source": "summary.median_fit", "format": "score", "placeholder": "[#]", "empty_text": "–"}
+      ],
+      "priority_bar": {
+        "description": "Stacked bar of all five categories with a labeled legend (category and count); color is never the only identifier.",
+        "categories": ["PRIORITY A", "PRIORITY B", "PRIORITY C", "HOLD", "PASS"],
+        "legend_labels": {"PRIORITY A": "A", "PRIORITY B": "B", "PRIORITY C": "C", "HOLD": "Hold", "PASS": "Pass"}
+      },
+      "detail_line": {
+        "separator": " · ",
+        "fields": [
+          {"key": "priority_c", "label": "Priority C", "source": "summary.priority_counts['PRIORITY C']", "format": "integer", "placeholder": "[N]"},
+          {"key": "passed_hard_filters", "label": "passed hard filters", "source": "summary.passing_hard_filters", "format": "integer", "placeholder": "[N]"},
+          {"key": "failed_hard_filters", "label": "failed", "source": "summary.failing_hard_filters", "format": "integer", "placeholder": "[N]"},
+          {"key": "duplicates_flagged", "label": "duplicates flagged", "source": "summary.duplicates_flagged", "format": "integer", "placeholder": "[N]"},
+          {"key": "average_confidence", "label": "avg. data confidence", "source": "summary.average_confidence", "format": "percent", "placeholder": "[%]", "empty_text": "–"}
+        ]
+      },
+      "chart": {
+        "id": "fit_distribution",
+        "type": "histogram",
+        "optional": true,
+        "height_in": 0.95,
+        "description": "Distribution of confidence-adjusted fit scores for companies that passed hard filters, with the C, B and A thresholds marked.",
+        "x_label": "Confidence-adjusted fit score (companies passing hard filters)",
+        "bin_width": 5,
+        "thresholds": ["classification.c_threshold", "classification.b_threshold", "classification.a_threshold"]
+      }
+    },
+    {
+      "id": "top_matches",
+      "title": "TOP MATCHES",
+      "row": 2,
+      "column": "full",
+      "type": "table",
+      "description": "Highest-ranked Priority A–C companies in rank order. Duplicates, Hold and Pass companies are not listed.",
+      "title_suffix": "(showing {shown} of {total} Priority A–C)",
+      "row_source": "results where rank is set and final priority is A, B or C, ordered by rank",
+      "max_rows": 10,
+      "min_rows": 5,
+      "empty_text": "No company reached Priority A, B or C.",
+      "columns": [
+        {"key": "rank", "label": "Rank", "width_pt": 26, "source": "result.rank", "format": "integer", "placeholder": "[#]"},
+        {"key": "company", "label": "Company", "width_pt": 150, "source": "result.company_name", "format": "text_bold", "max_chars": 34, "placeholder": "[Company name]",
+         "sub_line": {"source": "result.ai_headline | result.reasons_fit[0] | result.next_actions[0]", "max_chars": 46, "size_pt": 5.8, "placeholder": "[Top reason for fit]", "optional": true}},
+        {"key": "sector", "label": "Sector", "width_pt": 104, "source": "result.sector", "format": "text", "max_chars": 30, "placeholder": "[Sector]"},
+        {"key": "stage", "label": "Stage", "width_pt": 50, "source": "result.stage", "format": "text", "placeholder": "[Stage]"},
+        {"key": "raise", "label": "Raise", "width_pt": 44, "source": "result.raise_display", "format": "money", "placeholder": "[$ raise]"},
+        {"key": "fit", "label": "Fit", "width_pt": 30, "source": "result.final_score", "format": "score_bold", "placeholder": "[0–100]"},
+        {"key": "confidence", "label": "Confidence", "width_pt": 66, "source": "result.data_confidence.score, result.data_confidence.label", "format": "percent_label", "placeholder": "[%] [Level]",
+         "markers": {"low_evidence": " †"}},
+        {"key": "priority", "label": "Priority", "width_pt": 70, "source": "result.final_classification", "format": "priority_chip", "placeholder": "[Priority]",
+         "markers": {"analyst_override": "*"}}
+      ],
+      "footnotes": [
+        {"key": "definitions", "always": true, "text": "Fit = confidence-adjusted Investor Fit Score (0–100); Confidence = share of the score backed by verified or explicit data."},
+        {"key": "low_evidence", "when": "any listed row has low evidence", "text": "† low evidence — confirm before relying on the rank."},
+        {"key": "override", "when": "any listed row has an analyst override", "text": "* analyst override."}
+      ]
+    },
+    {
+      "id": "screen_out_analysis",
+      "title": "SCREEN-OUT ANALYSIS",
+      "row": 3,
+      "column": "left",
+      "type": "bar_list",
+      "description": "Most common reasons companies were marked Pass, as a share of all Pass companies.",
+      "row_source": "summary.exclusion_reasons ordered by count",
+      "max_items": 5,
+      "min_items": 3,
+      "label_width_pt": 128,
+      "value_width_pt": 44,
+      "empty_text": "No company was screened out.",
+      "item_fields": [
+        {"key": "reason", "label": "Reason", "source": "reason.reason", "format": "text", "max_chars": 34, "placeholder": "[Screen-out reason]"},
+        {"key": "share", "label": "Share of Pass", "source": "reason.pct", "format": "percent_bar", "placeholder": "[%]"},
+        {"key": "count", "label": "Companies", "source": "reason.count", "format": "integer_in_parentheses", "placeholder": "([N])"}
+      ],
+      "allowed_reasons": ["Sector mismatch", "Excluded sector", "Stage mismatch", "Geography mismatch", "Raise outside mandate",
+                          "Check size mismatch", "Revenue below minimum", "No commercial traction", "Business model excluded",
+                          "Capital intensity outside mandate", "Regulatory profile outside mandate", "Portfolio conflict",
+                          "Low overall fit (below Priority C threshold)", "Analyst marked as pass"],
+      "footnote": "Share of the {pass_count} companies marked Pass citing each reason; a company can fail several filters. Missing data never causes a Pass."
+    },
+    {
+      "id": "diligence_flags",
+      "title": "DILIGENCE FLAGS",
+      "row": 3,
+      "column": "right",
+      "type": "bullet_list",
+      "description": "Material data issues to resolve before relying on the ranking, in priority order. Only flag types that occur are shown.",
+      "max_items": 6,
+      "min_items": 3,
+      "empty_text": "No material diligence flags.",
+      "items": [
+        {"key": "conflicting_data", "priority": 0, "label": "conflicting-data record(s)", "pattern": "{count} conflicting-data record(s) — e.g. {company}: {field} ({source_values})", "placeholder": "[N] conflicting-data record(s) — e.g. [Company]: [field] ([source A value] vs [source B value])"},
+        {"key": "portfolio_conflicts", "priority": 0, "label": "portfolio conflict/review", "pattern": "{count} portfolio conflict/review — {company} vs {portfolio_company} ({relation})", "placeholder": "[N] portfolio conflict/review — [Company] vs [Portfolio company] ([relation])"},
+        {"key": "unconfirmed_top_companies", "priority": 1, "label": "Priority A/B need confirmation", "pattern": "{count} Priority A/B need revenue or round-size confirmation ({companies})", "placeholder": "[N] Priority A/B need revenue or round-size confirmation ([companies])"},
+        {"key": "probable_breaches", "priority": 1, "label": "probable mandate breaches", "pattern": "{count} probable mandate breaches on unconfirmed data — {filters}", "placeholder": "[N] probable mandate breaches on unconfirmed data — [filter (N)]"},
+        {"key": "duplicates", "priority": 2, "label": "probable duplicate record(s)", "pattern": "{count} probable duplicate record(s) flagged, not counted separately", "placeholder": "[N] probable duplicate record(s) flagged, not counted separately"},
+        {"key": "hold", "priority": 2, "label": "on Hold", "pattern": "{count} on Hold for missing core data (sector, stage or round size)", "placeholder": "[N] on Hold for missing core data (sector, stage or round size)"},
+        {"key": "anomalies", "priority": 2, "label": "data-quality anomalies", "pattern": "{count} data-quality anomalies — {top_codes}", "placeholder": "[N] data-quality anomalies — [anomaly type (N)]"},
+        {"key": "low_evidence", "priority": 3, "label": "ranked companies with low data confidence", "pattern": "{count} ranked companies with low data confidence (< {threshold})", "placeholder": "[N] ranked companies with low data confidence (< [threshold])"}
+      ]
+    },
+    {
+      "id": "recommended_next_action",
+      "title": "RECOMMENDED NEXT ACTION",
+      "row": 4,
+      "column": "full",
+      "type": "callout",
+      "description": "Deterministic guidance assembled from the batch counts; no free-form advice.",
+      "source": "summary.ai_recommended_action | summary.recommended_action",
+      "max_chars": 420,
+      "placeholder": "[Review the [N] Priority A opportunities first. [N] require confirmation of revenue, round size or conflicting data before founder outreach. Then work through [N] Priority B matches. Request decks or core data for [N] companies on Hold. Resolve conflicting data on [N] records.]",
+      "sentence_rules": [
+        "If any Priority A: 'Review the {n} Priority A opportunities first.' plus how many need confirmation.",
+        "Else if any Priority B: 'No company met every core criterion with strong evidence; start with the {n} Priority B companies.'",
+        "Else: 'No company in this batch is a strong or potential match.'",
+        "If Priority A and B both exist: 'Then work through {n} Priority B matches.'",
+        "If any Hold: 'Request decks or core data for {n} companies on Hold.'",
+        "If any conflicting data: 'Resolve conflicting data on {n} records.'"
+      ]
+    }
+  ],
+  "footer": {
+    "confidentiality": {"text": "Confidential – for recipients only.", "font": "Open Sans Italic", "size_pt": 7, "alignment": "center"},
+    "ten_capital": {
+      "pattern": "[Document Title]   [PAGE#]   Compiled on [DATE] by TEN Capital Network   [TEN Capital Logo]",
+      "document_title": "Dealflow Batch Screen",
+      "compiled_by": "TEN Capital Network",
+      "date_format": "%B %d, %Y",
+      "font": "Open Sans",
+      "size_pt": 7,
+      "alignment": "center",
+      "logo": {"file": "TEN_Capital_logo_footer.png", "width_pt": 48, "height_pt": 18}
+    }
+  },
+  "reduction_ladder": [
+    {"rows": 10, "reason_lines": true, "flags": 6, "reasons": 5, "histogram": true},
+    {"rows": 10, "reason_lines": false, "flags": 6, "reasons": 5, "histogram": true},
+    {"rows": 8, "reason_lines": false, "flags": 5, "reasons": 5, "histogram": true},
+    {"rows": 8, "reason_lines": false, "flags": 5, "reasons": 4, "histogram": false},
+    {"rows": 7, "reason_lines": false, "flags": 4, "reasons": 4, "histogram": false},
+    {"rows": 6, "reason_lines": false, "flags": 4, "reasons": 3, "histogram": false},
+    {"rows": 5, "reason_lines": false, "flags": 3, "reasons": 3, "histogram": false}
+  ],
+  "rules": [
+    "The report is always exactly one page; overflow is resolved by the reduction ladder, never by a second page.",
+    "Every value is taken from the screening run; nothing is written that the run does not contain.",
+    "Text uses ink colors; priority colors appear only on marks and always next to a text label.",
+    "Missing values show the field's empty text, never an estimate."
+  ]
+}

@@ -1,0 +1,35 @@
+[project]
+name = "dealflow-batch-screener"
+version = "1.0.0"
+description = "TEN Capital Dealflow Batch Screener - screen CRM exports and decks against an investor mandate."
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.1",
+    "openpyxl>=3.1",
+    "xlrd>=2.0",
+    "python-pptx>=1.0",
+    "pymupdf>=1.24",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "reportlab>=4.2",
+    "matplotlib>=3.8",
+    "pillow>=10.0",
+    "rapidfuzz>=3.6",
+    "streamlit>=1.40",
+]
+
+[project.optional-dependencies]
+llm = ["anthropic>=0.116"]
+dev = ["pytest>=8.0", "pytest-cov>=5.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning:pymupdf.*",
+    "ignore::DeprecationWarning:reportlab.*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

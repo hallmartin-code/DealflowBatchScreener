@@ -1,0 +1,19 @@
+# Runtime
+pandas>=2.1
+openpyxl>=3.1
+xlrd>=2.0
+python-pptx>=1.0
+pymupdf>=1.24
+pydantic>=2.7
+pydantic-settings>=2.3
+reportlab>=4.2
+matplotlib>=3.8
+pillow>=10.0
+rapidfuzz>=3.6
+streamlit>=1.40
+# Optional Claude API integration (DBS_LLM_ENABLED=true + ANTHROPIC_API_KEY)
+anthropic>=0.116
+
+# Development
+pytest>=8.0
+pytest-cov>=5.0
