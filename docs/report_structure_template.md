@@ -54,7 +54,7 @@ Confidential – for recipients only.
 | `investor_type` | Investor type | `investor.investor_type` | text |  | [Investor type] | Not provided |
 | `mandate` | Mandate | `investor.mandate_summary \| investor.thesis_text` | text | 150 chars | [Mandate summary] | Not provided |
 | `preferred_sectors` | Preferred sectors | `criteria.preferred_sectors` | list |  | [Preferred sectors] | Any |
-| `excluded_sectors` | Excluded | `criteria.excluded_sectors` | list |  | [Excluded sectors] | None |
+| `excluded_sectors` | Excluded | `criteria.excluded_sectors + criteria.inferred_exclusions['excluded_sectors'] (soft)` | list |  | [Excluded sectors] | None |
 | `stages` | Stage | `criteria.preferred_stages` | stage_range |  | [Stage range] | Any |
 | `check_range` | Check range | `criteria.min_check, criteria.max_check` | money_range |  | [$ min–$ max] | Any |
 | `round_size` | Round size | `criteria.min_raise, criteria.max_raise` | money_range |  | [$ min–$ max] | Any |
@@ -73,6 +73,7 @@ Confidential – for recipients only.
 | `companies_screened` | Companies screened | `summary.total_companies` | integer |  | [N] |  |
 | `priority_a` | Priority A | `summary.priority_counts['PRIORITY A']` | integer |  | [N] |  |
 | `priority_b` | Priority B | `summary.priority_counts['PRIORITY B']` | integer |  | [N] |  |
+| `priority_c` | Priority C | `summary.priority_counts['PRIORITY C']` | integer |  | [N] |  |
 | `hold` | Hold | `summary.priority_counts['HOLD']` | integer |  | [N] |  |
 | `pass` | Pass | `summary.priority_counts['PASS']` | integer |  | [N] |  |
 | `median_fit` | Median fit score | `summary.median_fit` | score |  | [#] | – |
@@ -83,7 +84,6 @@ Confidential – for recipients only.
 
 | Field | Label | Source | Format | Limit | Placeholder | If empty |
 |---|---|---|---|---|---|---|
-| `priority_c` | Priority C | `summary.priority_counts['PRIORITY C']` | integer |  | [N] |  |
 | `passed_hard_filters` | passed hard filters | `summary.passing_hard_filters` | integer |  | [N] |  |
 | `failed_hard_filters` | failed | `summary.failing_hard_filters` | integer |  | [N] |  |
 | `duplicates_flagged` | duplicates flagged | `summary.duplicates_flagged` | integer |  | [N] |  |

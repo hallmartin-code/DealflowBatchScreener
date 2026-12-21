@@ -5,6 +5,8 @@ Text is assembled from rule outputs only; nothing here invents facts.
 
 from __future__ import annotations
 
+import re
+
 from app.extraction.normalization import format_money
 from app.extraction.quality import FIELD_LABELS
 from app.models.company import CompanyRecord
@@ -78,13 +80,21 @@ def reasons_for_fit(components: list[ScoreComponent], filters: list[HardFilterRe
     strong = [c for c in components if c.status in {ComponentStatus.EVIDENCED, ComponentStatus.PARTIAL}
               and c.fraction >= 0.7 and c.max_points > 0]
     strong.sort(key=lambda c: (-round(c.points), REASON_ORDER.index(c.key) if c.key in REASON_ORDER else 99))
-    reasons = [truncate(c.basis, 140) for c in strong[:3]]
-    if len(reasons) < 3:
-        for f in filters:
-            if f.status == FilterStatus.PASS and f.reason and len(reasons) < 3:
-                text = f.reason[0].upper() + f.reason[1:]
-                if text not in reasons:
-                    reasons.append(truncate(text, 140))
+    reasons: list[str] = []
+    seen: set[str] = set()
+
+    def push(text: str) -> None:
+        # The score and its matching filter often say the same thing ("Headquartered in Columbus, OH, …").
+        key = " ".join(re.findall(r"[a-z0-9$.]+", text.lower())[:4])
+        if key not in seen and len(reasons) < 3:
+            seen.add(key)
+            reasons.append(truncate(text, 140))
+
+    for c in strong:
+        push(c.basis)
+    for f in filters:
+        if f.status == FilterStatus.PASS and f.reason:
+            push(f.reason[0].upper() + f.reason[1:])
     return reasons
 
 

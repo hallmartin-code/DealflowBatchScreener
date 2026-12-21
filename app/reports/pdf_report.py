@@ -99,7 +99,9 @@ def _investor_profile(run: ScreeningRun, s: dict) -> list:
         "investor_type": inv.investor_type.value,
         "mandate": inv.mandate_summary or inv.thesis_text or "",
         "preferred_sectors": ", ".join(c.preferred_sectors),
-        "excluded_sectors": ", ".join(c.excluded_sectors),
+        "excluded_sectors": ", ".join([*c.excluded_sectors,
+                                       *(f"{x} (soft)" for x in c.inferred_exclusions.get("excluded_sectors", [])
+                                         if x not in c.excluded_sectors)]),
         "stages": stages if c.preferred_stages else "",
         "check_range": format_money_range(c.min_check, c.max_check, none_text=""),
         "round_size": format_money_range(c.min_raise, c.max_raise, none_text=""),

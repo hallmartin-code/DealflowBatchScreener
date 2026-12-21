@@ -139,7 +139,12 @@ def _parse_crm_value(target: str, column: str, value: str, row_currency: str | N
         match = tx.classify_sectors(value)
         weak = False
         if not match.sectors:
-            emit([], note=f"sector label '{value}' not in the taxonomy")
+            # A stated sector the taxonomy does not know is still data, not a gap: keep the label as
+            # stated (inferred, so it can never fail a hard filter on its own) so it scores as outside
+            # the investor's sectors instead of earning neutral credit for "missing" data.
+            label = re.sub(r"\s+", " ", value).strip()[:60]
+            emit([label] if label else [], note=f"sector label '{value}' is not in the taxonomy; kept as stated",
+                 weaker=True)
             return
         if len(value) > 60:  # a sentence, not a label
             weak = True
@@ -282,7 +287,8 @@ def _derive(record: CompanyRecord, cfg: ScreeningConfig) -> None:
 
     text_blob = " ".join(str(record.value(n) or "") for n in ("description", "technology", "traction")) + " " + \
         " ".join(record.value("subsector") or [])
-    if not record.has("sector"):
+    stated = list(record.value("sector") or [])
+    if not record.has("sector") or (stated and not any(x in tx.SECTOR_BY_NAME for x in stated)):
         match = tx.classify_sectors(text_blob)
         if match.sectors:
             terms = ", ".join(sorted({t for v in match.hits.values() for t in v})[:5])
@@ -400,6 +406,7 @@ def build_records(tables: list[tuple[ImportedTable, list[ColumnMappingEntry]]], 
     total = sum(len(t.rows) for t, _m in tables) + len(decks)
 
     for table, mapping in tables:
+        invalid_rows: list[int] = []
         for index, row in enumerate(table.rows):
             counter += 1
             record_id = f"C{counter:04d}"
@@ -411,6 +418,12 @@ def build_records(tables: list[tuple[ImportedTable, list[ColumnMappingEntry]]], 
                 _reconcile_stage(obs, anomalies)
                 record.anomalies.extend(anomalies)
                 names = [o for o in obs.get("name", []) if o.normalized]
+                identifying = any(o.normalized not in (None, "", []) for key in ("website", "description", "deck_link")
+                                  for o in obs.get(key, []))
+                if not names and not identifying:
+                    # Nothing identifies a company (blank row, totals row, stray ID): never screen or rank it.
+                    invalid_rows.append(record.source_row)
+                    continue
                 if names:
                     record.name = str(names[0].normalized)
                 else:
@@ -423,6 +436,10 @@ def build_records(tables: list[tuple[ImportedTable, list[ColumnMappingEntry]]], 
                 pending.append((record, {}))
             if progress and counter % 25 == 0:
                 progress(counter, total, record.name)
+        if invalid_rows:
+            shown = ", ".join(map(str, invalid_rows[:10])) + (" …" if len(invalid_rows) > 10 else "")
+            result.warnings.append(f"{table.label}: {len(invalid_rows)} invalid row(s) skipped — no company name, "
+                                   f"website or description (row {shown}).")
 
     candidates = []
     for record, obs in pending:

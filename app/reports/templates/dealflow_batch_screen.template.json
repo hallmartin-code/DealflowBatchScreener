@@ -48,7 +48,7 @@
         {"key": "investor_type", "label": "Investor type", "source": "investor.investor_type", "format": "text", "placeholder": "[Investor type]", "empty_text": "Not provided"},
         {"key": "mandate", "label": "Mandate", "source": "investor.mandate_summary | investor.thesis_text", "format": "text", "max_chars": 150, "placeholder": "[Mandate summary]", "empty_text": "Not provided"},
         {"key": "preferred_sectors", "label": "Preferred sectors", "source": "criteria.preferred_sectors", "format": "list", "placeholder": "[Preferred sectors]", "empty_text": "Any"},
-        {"key": "excluded_sectors", "label": "Excluded", "source": "criteria.excluded_sectors", "format": "list", "placeholder": "[Excluded sectors]", "empty_text": "None"},
+        {"key": "excluded_sectors", "label": "Excluded", "source": "criteria.excluded_sectors + criteria.inferred_exclusions['excluded_sectors'] (soft)", "format": "list", "placeholder": "[Excluded sectors]", "empty_text": "None"},
         {"key": "stages", "label": "Stage", "source": "criteria.preferred_stages", "format": "stage_range", "placeholder": "[Stage range]", "empty_text": "Any"},
         {"key": "check_range", "label": "Check range", "source": "criteria.min_check, criteria.max_check", "format": "money_range", "placeholder": "[$ min–$ max]", "empty_text": "Any"},
         {"key": "round_size", "label": "Round size", "source": "criteria.min_raise, criteria.max_raise", "format": "money_range", "placeholder": "[$ min–$ max]", "empty_text": "Any"},
@@ -68,6 +68,7 @@
         {"key": "companies_screened", "label": "Companies screened", "source": "summary.total_companies", "format": "integer", "placeholder": "[N]"},
         {"key": "priority_a", "label": "Priority A", "source": "summary.priority_counts['PRIORITY A']", "format": "integer", "placeholder": "[N]"},
         {"key": "priority_b", "label": "Priority B", "source": "summary.priority_counts['PRIORITY B']", "format": "integer", "placeholder": "[N]"},
+        {"key": "priority_c", "label": "Priority C", "source": "summary.priority_counts['PRIORITY C']", "format": "integer", "placeholder": "[N]"},
         {"key": "hold", "label": "Hold", "source": "summary.priority_counts['HOLD']", "format": "integer", "placeholder": "[N]"},
         {"key": "pass", "label": "Pass", "source": "summary.priority_counts['PASS']", "format": "integer", "placeholder": "[N]"},
         {"key": "median_fit", "label": "Median fit score", "source": "summary.median_fit", "format": "score", "placeholder": "[#]", "empty_text": "–"}
@@ -80,8 +81,7 @@
       "detail_line": {
         "separator": " · ",
         "fields": [
-          {"key": "priority_c", "label": "Priority C", "source": "summary.priority_counts['PRIORITY C']", "format": "integer", "placeholder": "[N]"},
-          {"key": "passed_hard_filters", "label": "passed hard filters", "source": "summary.passing_hard_filters", "format": "integer", "placeholder": "[N]"},
+            {"key": "passed_hard_filters", "label": "passed hard filters", "source": "summary.passing_hard_filters", "format": "integer", "placeholder": "[N]"},
           {"key": "failed_hard_filters", "label": "failed", "source": "summary.failing_hard_filters", "format": "integer", "placeholder": "[N]"},
           {"key": "duplicates_flagged", "label": "duplicates flagged", "source": "summary.duplicates_flagged", "format": "integer", "placeholder": "[N]"},
           {"key": "average_confidence", "label": "avg. data confidence", "source": "summary.average_confidence", "format": "percent", "placeholder": "[%]", "empty_text": "–"}

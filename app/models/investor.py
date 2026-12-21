@@ -142,6 +142,7 @@ class ThesisRule(BaseModel):
 
 class ThesisInterpretation(BaseModel):
     method: str = "rules"  # rules | llm
+    investor_name: str | None = None
     rules: list[ThesisRule] = Field(default_factory=list)
     themes: list[str] = Field(default_factory=list)
     unknown_criteria: list[str] = Field(default_factory=list)
@@ -212,6 +213,11 @@ class InvestorProfile(BaseModel):
                 setattr(crit, name, current + added)
                 if not current:
                     crit.origins[name] = rule.origin
+                if (name == "excluded_sectors" and rule.origin == CriterionOrigin.EXPLICIT
+                        and HardFilterType.EXCLUDED_SECTOR not in crit.hard_filters):
+                    # An explicit "we do not invest in / we avoid X" is an exclusion by definition.
+                    crit.hard_filters = [*crit.hard_filters, HardFilterType.EXCLUDED_SECTOR]
+                    notes.append("hard filter: Excluded sector enabled (explicit exclusion in the thesis)")
                 notes.append(f"{name}: added {', '.join(map(str, added))} ({rule.origin.value.lower()})")
             else:
                 if current not in (None, "") and existing_origin != CriterionOrigin.INFERRED:
@@ -219,6 +225,9 @@ class InvestorProfile(BaseModel):
                 setattr(crit, name, rule.value)
                 crit.origins[name] = rule.origin
                 notes.append(f"{name}: set to {rule.value} ({rule.origin.value.lower()})")
+        if interpretation.investor_name and (not self.name or self.name.strip() in {"", "Investor"}):
+            self.name = interpretation.investor_name
+            notes.append(f"investor name: set to {interpretation.investor_name}")
         self.thesis = interpretation
         merged_terms = list(dict.fromkeys(crit.key_terms + interpretation.themes))
         if merged_terms != crit.key_terms:
