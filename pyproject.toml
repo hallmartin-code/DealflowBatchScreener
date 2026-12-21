@@ -15,7 +15,7 @@ dependencies = [
     "matplotlib>=3.8",
     "pillow>=10.0",
     "rapidfuzz>=3.6",
-    "streamlit>=1.40",
+    "streamlit>=1.68",
 ]
 
 [project.optional-dependencies]

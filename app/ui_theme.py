@@ -89,6 +89,17 @@ CSS = f"""
              linear-gradient(90deg,var(--coral),var(--amber),var(--teal)) border-box; }}
 .tc-step.current b {{ background:linear-gradient(135deg,var(--coral),var(--amber)); border:none; color:#17130E; }}
 
+/* clickable step pills (st.button inside keyed containers) */
+[class*="st-key-tc-step-"] button {{ justify-content:flex-start; padding:8px 12px; border-radius:10px; min-height:0;
+  border:1px solid var(--navy-700); background:rgba(255,255,255,0.015); color:var(--ink-500); }}
+[class*="st-key-tc-step-"] button p {{ font-size:12.5px; font-weight:500; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; }}
+[class*="st-key-tc-step-"] button:hover {{ border-color:var(--teal); color:var(--ink-100); }}
+[class*="st-key-tc-step-done"] button {{ color:var(--ink-300); }}
+[class*="st-key-tc-step-current"] button {{ color:var(--ink-100); border-color:transparent;
+  background:linear-gradient(var(--navy-800),var(--navy-800)) padding-box,
+             linear-gradient(90deg,var(--coral),var(--amber),var(--teal)) border-box; }}
+
 /* hero card (a keyed st.container) */
 .st-key-tc-hero {{
   background: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-800) 100%);
@@ -141,7 +152,15 @@ CSS = f"""
   border-radius: 14px; padding: 12px 14px; }}
 [data-testid="stMetricLabel"] p {{ font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.08em;
   text-transform:uppercase; color:var(--ink-500); }}
-[data-testid="stMetricValue"] {{ font-family:'Sora',sans-serif; font-weight:700; }}
+[data-testid="stMetricValue"] {{ font-family:'Sora',sans-serif; font-weight:700;
+  font-size: clamp(1.25rem, 2.1vw, 2.25rem); }}
+/* never truncate a tile value to "P…" or "4." — wrap instead */
+[data-testid="stMetricValue"] > div {{ white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; overflow-wrap: anywhere; }}
+[data-testid="stMetricLabel"] p {{ white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; letter-spacing: .04em !important; word-break: normal !important;
+  overflow-wrap: normal !important; font-size: 10.5px !important; }}
+[data-testid="stMetric"] {{ min-width: 0; }}
 
 /* multiselect chips: quiet navy with teal text instead of solid coral */
 [data-testid="stMultiSelectTagsContainer"] span[data-tag] {{ background: rgba(53,190,187,0.12) !important;
@@ -183,13 +202,15 @@ def brand(app_label: str | None = "Dealflow Batch Screener") -> None:
             f"{label}</div>")
 
 
-def step_tracker(steps: list[str], current: int, done: set[int]) -> None:
-    items = []
-    for index, name in enumerate(steps):
-        cls = "current" if index == current else ("done" if index in done else "")
+def step_tracker(steps: list[str], current: int, done: set[int], on_select=None) -> None:
+    """The numbered step pills; each one is a button that opens its step."""
+    columns = st.columns(len(steps), gap="small")
+    for index, (column, name) in enumerate(zip(columns, steps, strict=True)):
+        cls = "current" if index == current else ("done" if index in done else "todo")
         mark = "✓" if index in done and index != current else str(index + 1)
-        items.append(f'<div class="tc-step {cls}"><b>{mark}</b>{escape(name)}</div>')
-    st.html(f'<div class="tc-steps">{"".join(items)}</div>')
+        with column, st.container(key=f"tc-step-{cls}-{index}"):
+            st.button(f"{mark}  {name}", key=f"tc_step_btn_{index}", width="stretch",
+                      on_click=on_select, args=(index,), disabled=on_select is None)
 
 
 def hero(eyebrow: str, title: str, highlight: str | None, lede: str):

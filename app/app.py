@@ -111,6 +111,11 @@ def _go(index: int) -> None:
     state.step = STEPS[index]
 
 
+def _md(text: object) -> str:
+    """Data shown as markdown: "$400K … $1M" must not be read as LaTeX."""
+    return str(text).replace("\\$", "$").replace("$", "\\$")
+
+
 def _continue(index: int, label: str, *, disabled: bool = False) -> None:
     """A 'next step' button (callbacks may change the sidebar's radio value)."""
     st.button(f"{label} →", key=f"next_{index}", on_click=_go, args=(index,), disabled=disabled)
@@ -174,14 +179,8 @@ with st.sidebar:
     st.caption("DEALFLOW BATCH SCREENER")
     step = st.radio("Workflow", STEPS, key="step", label_visibility="collapsed")
     st.divider()
-    batch = state.batch
-    run = state.run
-    st.caption(f"Files read: {len(batch.files) if batch else 0}")
-    st.caption(f"Investor defined: {'yes' if state.profile else 'no'}")
-    st.caption(f"Mappings confirmed: {'yes' if state.mapping_confirmed else 'no'}")
-    st.caption(f"Screen run: {run.manifest.run_id if run else 'not yet'}")
-    st.caption("Results email: " + (f"on → {', '.join(settings.notify_recipients())}" if settings.notify_available
-                                    else "off"))
+    # Filled at the end of the script, so it reflects what this run just did (reading files, a screen).
+    sidebar_status = st.empty()
     with st.expander("Scoring settings"):
         cfg_now = config()
         st.caption(f"Loaded from {DEFAULT_CONFIG_PATH.name}; edits apply to the next run.")
@@ -223,8 +222,11 @@ def step_upload() -> None:
                                  help=".csv · .xlsx · .pdf · .pptx · .zip — up to "
                                       f"{config().limits.max_file_mb:g} MB each")
         with st.container(key="tc-cta"):
-            read = st.button("Read dealflow files", type="primary", disabled=not files)
+            read = st.button("Read dealflow files", type="primary")
         ui.disclosure(_handling_note())
+    if read and not files:
+        st.warning("Add at least one file first: drop a CSV/XLSX export, pitch decks or a ZIP above.")
+        read = False
     if read:
         bar = st.progress(0.0, text="Reading files")
         label = st.empty()
@@ -300,7 +302,12 @@ def step_investor() -> None:
                               key="thesis_text")
         use_llm = settings.llm_available and st.checkbox(
             "Interpret with Claude (sends the thesis text to Anthropic)", value=True)
-        if st.button("Interpret thesis", disabled=not thesis.strip()):
+        # Never disabled: text typed into the box commits on blur, and a disabled button would swallow
+        # the click that causes that blur.
+        clicked = st.button("Interpret thesis")
+        if clicked and not thesis.strip():
+            st.warning("Paste the investment thesis first.")
+        elif clicked:
             try:
                 if use_llm:
                     from app.services.llm import ClaudeClient, interpret_thesis_llm
@@ -594,8 +601,8 @@ def step_run() -> None:
             card_ctx.caption("Every model output is checked against the source text and the computed facts; "
                              "anything unsupported is discarded and the rule-based result is kept.")
     else:
-        card_ctx.caption("Claude analysis is off. Set DBS_LLM_ENABLED=true and ANTHROPIC_API_KEY to enable it; "
-                         "the built-in rule-based analysis is used meanwhile.")
+        card_ctx.caption("Claude analysis is not enabled on this deployment; companies are screened with the "
+                         "built-in rule-based analysis.")
     with card_ctx.expander("Re-apply saved analyst overrides (optional)"):
         uploaded_overrides = st.file_uploader("Overrides JSON", type=["json"])
     with card_ctx.container(key="tc-cta"):
@@ -635,6 +642,7 @@ def step_run() -> None:
 
 def _results_frame(run) -> pd.DataFrame:
     frame = ranked_frame(run)
+    frame["Rank"] = frame["Rank"].map(lambda v: "—" if pd.isna(v) else str(int(v)))
     frame["Adjusted Score"] = frame["Adjusted Score"].astype(float)
     frame["Confidence Score"] = frame["Confidence Score"].astype(float)
     return frame
@@ -646,12 +654,12 @@ def _detail(run, record_id: str) -> None:
     if not result or not record:
         return
     st.subheader(f"{result.company_name}")
-    st.caption(f"{record_id} · {', '.join(record.source_files)} · {result.description}")
+    st.caption(_md(f"{record_id} · {', '.join(record.source_files)} · {result.description}"))
     if result.ai_summary:
-        st.info(f"**Claude summary:** {result.ai_summary}"
-                + (f"  \n**Main concern:** {result.ai_concern}" if result.ai_concern else ""))
+        st.info(_md(f"**Claude summary:** {result.ai_summary}"
+                    + (f"  \n**Main concern:** {result.ai_concern}" if result.ai_concern else "")))
     cols = st.columns(5)
-    cols[0].metric("Priority", result.final_classification.value,
+    cols[0].metric("Priority", result.final_classification.value.replace("PRIORITY ", ""),
                    help=None if not result.effective_classification else f"System: {result.classification.value}")
     cols[1].metric("Raw fit", f"{result.raw_score:.1f}")
     cols[2].metric("Data confidence", f"{result.data_confidence.score:.0%}")
@@ -661,39 +669,39 @@ def _detail(run, record_id: str) -> None:
     with left:
         st.markdown("**Top reasons for fit**")
         for item in result.reasons_fit or ["—"]:
-            st.write(f"• {item}")
+            st.markdown(_md(f"• {item}"))
         st.markdown("**Top concerns / gaps**")
         for item in result.concerns or ["—"]:
-            st.write(f"• {item}")
+            st.markdown(_md(f"• {item}"))
     with right:
-        st.markdown("**Missing information:** " + (", ".join(result.missing_info) or "none"))
-        st.markdown("**Recommended actions:** " + (", ".join(result.next_actions) or "—"))
+        st.markdown("**Missing information:** " + _md(", ".join(result.missing_info) or "none"))
+        st.markdown("**Recommended actions:** " + _md(", ".join(result.next_actions) or "—"))
         if result.diligence_flags:
             st.markdown("**Diligence flags**")
             for flag in result.diligence_flags:
-                st.write(f"• {flag}")
+                st.markdown(_md(f"• {flag}"))
         if result.analyst_notes:
             st.markdown("**Analyst notes**")
             for note in result.analyst_notes:
-                st.write(f"• {note}")
+                st.markdown(_md(f"• {note}"))
 
     st.markdown("**Score calculation**")
     st.dataframe(pd.DataFrame([{"Component": c.label, "Points": c.display, "Status": c.status.value,
                                 "Basis": c.basis, "Rules": " | ".join(c.rules), "Sources": " | ".join(c.sources),
                                 "Confidence": f"{c.confidence:.2f}"} for c in result.components]),
                  hide_index=True, width="stretch")
-    st.caption(result.data_confidence.calculation)
+    st.caption(_md(result.data_confidence.calculation))
     st.markdown("**Hard filters**")
     st.dataframe(pd.DataFrame([{"Filter": f.filter.value, "Enforced": "hard" if f.is_hard else "scoring only",
                                 "Status": f.status.value, "Reason": f.reason, "Evidence": " | ".join(f.evidence)}
                                for f in result.hard_filters]), hide_index=True, width="stretch")
     st.markdown("**Classification path**")
     for line in result.classification_path:
-        st.write(f"• {line}")
+        st.markdown(_md(f"• {line}"))
     if result.portfolio_conflicts:
         st.markdown("**Portfolio check**")
         for conflict in result.portfolio_conflicts:
-            st.write(f"• {conflict.label.value}: {conflict.explanation}")
+            st.markdown(_md(f"• {conflict.label.value}: {conflict.explanation}"))
     with st.expander("Extracted data, sources and confidence"):
         rows = []
         for name, fv in record.fields.items():
@@ -710,7 +718,7 @@ def _detail(run, record_id: str) -> None:
         if record.anomalies:
             st.markdown("**Anomalies**")
             for anomaly in record.anomalies:
-                st.write(f"• [{anomaly.severity.value}] {anomaly.message}")
+                st.markdown(_md(f"• [{anomaly.severity.value}] {anomaly.message}"))
         if record.raw:
             st.markdown("**Original imported row**")
             st.json(record.raw, expanded=False)
@@ -775,13 +783,15 @@ def step_results() -> None:
         return
     s = run.summary
     cols = st.columns(7)
-    cols[0].metric("Screened", s.total_companies, help=f"{s.duplicates_flagged} duplicate records not counted")
+    cols[0].metric("Screened", s.total_companies)
     for col, priority in zip(cols[1:6], Priority, strict=False):
-        col.metric(priority.value.title().replace("Priority", "Priority"), s.count(priority))
+        col.metric(priority.value.title(), s.count(priority))
     cols[6].metric("Median fit", "–" if s.median_fit is None else f"{s.median_fit:.0f}")
+    if s.duplicates_flagged:
+        st.caption(f"{s.duplicates_flagged} duplicate record(s) flagged and not counted.")
     with st.container(border=True):
         st.html('<div class="tc-eyebrow">Recommended next action</div>')
-        st.write(s.final_recommended_action)
+        st.markdown(_md(s.final_recommended_action))
 
     tabs = st.tabs(["Ranked companies", "Batch analysis", "Company detail", "Data quality"])
     frame = _results_frame(run)
@@ -956,7 +966,7 @@ def step_export() -> None:
                   "never exported." + (" " + _email_note() if settings.notify_available else ""), card)
     with pymupdf.open(stream=files["pdf"], filetype="pdf") as document:
         png = document[0].get_pixmap(dpi=110).tobytes("png")
-    st.image(png, caption="One-page PDF preview", width=760)
+    st.image(png, caption="One-page PDF preview", width="stretch")
 
 
 def _done_steps() -> set[int]:
@@ -975,9 +985,39 @@ def _done_steps() -> set[int]:
     return done
 
 
+def _sidebar_status() -> None:
+    batch, run = state.batch, state.run
+    with sidebar_status.container():
+        st.caption(f"Files read: {len(batch.files) if batch else 0}")
+        st.caption(f"Investor defined: {'yes' if state.profile else 'no'}")
+        st.caption(f"Mappings confirmed: {'yes' if state.mapping_confirmed else 'no'}")
+        st.caption(f"Screen run: {run.manifest.run_id if run else 'not yet'}")
+        st.caption("Results email: " + (f"on → {', '.join(settings.notify_recipients())}"
+                                        if settings.notify_available else "off"))
+
+
+def _unsaved_work_guard() -> None:
+    """Warn before a reload or tab close discards the session (uploads, profile, results live in memory)."""
+    dirty = "true" if (state.batch or state.profile or state.run) else "false"
+    st.html(f"""<script>
+      (function() {{
+        const w = window.parent || window;
+        w.__tcDirty = {dirty};
+        if (!w.__tcGuard) {{
+          w.__tcGuard = true;
+          w.addEventListener('beforeunload', function(e) {{
+            if (w.__tcDirty) {{ e.preventDefault(); e.returnValue = ''; }}
+          }});
+        }}
+      }})();
+    </script>""", unsafe_allow_javascript=True)
+
+
 PAGES = dict(zip(STEPS, [step_upload, step_investor, step_mapping, step_run, step_results, step_export],
                  strict=True))
 ui.brand()
-ui.step_tracker(STEP_NAMES, STEPS.index(step), _done_steps())
+ui.step_tracker(STEP_NAMES, STEPS.index(step), _done_steps(), on_select=_go)
 PAGES[step]()
 ui.footer()
+_sidebar_status()
+_unsaved_work_guard()

@@ -52,7 +52,10 @@ _TRACTION = re.compile(r"\b(?:post[\s-]?revenue|revenue[\s-]generating|commercia
                        r"proven\s+traction|product[\s-]market\s+fit|customer\s+traction|traction\s+(?:is\s+)?required|"
                        r"generating\s+revenue|early\s+revenue)\b", re.I)
 _PRE_REVENUE_OK = re.compile(r"\bpre[\s-]?revenue\b", re.I)
-_OWNERSHIP = re.compile(r"(?P<p>\d+(?:\.\d+)?)\s*%\s*(?:\w+\s+){0,3}ownership|ownership\s+(?:of|target\s+of)?\s*(?P<q>\d+(?:\.\d+)?)\s*%", re.I)
+_PCT = r"\d+(?:\.\d+)?"
+_OWNERSHIP = re.compile(
+    rf"(?P<p>{_PCT})\s*%?\s*(?:(?:-|–|—|to)\s*{_PCT}\s*)?%\s*(?:\w+\s+){{0,3}}ownership"
+    rf"|ownership\s+(?:of|target\s+of|target|between)?\s*(?P<q>{_PCT})\s*%?(?:\s*(?:-|–|—|to|and)\s*{_PCT}\s*%)?", re.I)
 _RESERVE = re.compile(r"(?P<p>\d+(?:\.\d+)?)\s*%\s*(?:\w+\s+){0,3}(?:reserve|follow[\s-]on)", re.I)
 _HORIZON = re.compile(r"(?P<a>\d+)\s*(?:-|–|to)?\s*(?P<b>\d+)?\s*[\s-]years?\s*(?:\w+\s+){0,3}(?:horizon|hold|exit|liquidity)|"
                       r"(?:horizon|hold(?:ing)?\s+period)\s*(?:of)?\s*(?P<c>\d+)\s*(?:-|–|to)?\s*(?P<d>\d+)?\s*years?", re.I)
@@ -60,6 +63,7 @@ _LEAD = re.compile(r"\b(?:we\s+(?:typically\s+|prefer\s+to\s+|like\s+to\s+|alway
                    r"take\s+the\s+lead|as\s+lead|lead(?:ing)?\s+(?:pre[\s-]?seed\s+|seed\s+|series\s+\w\s+)?rounds?)\b", re.I)
 _FOLLOW = re.compile(r"\b(?:follow(?:-on)?\s+investors?|we\s+follow|co[\s-]?invest\w*|alongside\s+(?:a|an|the)\s+lead|"
                      r"do\s+not\s+lead|don't\s+lead|not\s+lead|syndicate\s+partner)\b", re.I)
+_CO_LEAD = re.compile(r"\bco[\s-]?lead\w*", re.I)
 _CAPITAL_LIGHT = re.compile(r"\b(?:capital[\s-](?:light|efficient)|asset[\s-]light)\b", re.I)
 _CAPITAL_HEAVY = re.compile(r"\bcapital[\s-]intensive\b|\bheavy\s+capex\b", re.I)
 _REGULATORY = re.compile(r"\b(?:regulat\w+|fda|clinical\s+trials?|approval\s+risk)\b", re.I)
@@ -74,6 +78,8 @@ investment investments million billion year years ownership mandate thesis focus
 technology technologies customers customer growth early late strong great good best world region regions
 united states america north europe typically generally prefer preference include including particularly
 especially looking back backing opportunities opportunity strategic value values time horizon return returns
+least most venture ventures partners partner group holdings fund funds firm annual recurring target targets
+range between about around roughly approximately within based
 """.split())
 
 
@@ -92,10 +98,18 @@ def _is_criteria_word(word: str) -> bool:
     return bool(_CRITERIA_WORDS.match(word)) or word.lower() in {s.lower() for s in tx.US_STATES.values()}
 
 
+_FIRM_AVOID = re.compile(r"\b(?:we|fund|firm)\s+(?:will\s+|always\s+|strictly\s+)?avoid\b", re.I)
+_HEDGE = re.compile(r"\b(?:generally|typically|usually|tend\s+to|often|mostly|prefer\s+to|try\s+to|rarely|may|"
+                    r"cautious|wary|shy\s+away|less\s+interested)\b", re.I)
+
+
 def _origin(clause: str, *, negative: bool) -> CriterionOrigin:
     if negative:
-        return INFERRED if _NEG_INFERRED.search(clause) and not re.search(r"\b(?:do\s+not|never|exclud)", clause, re.I) \
-            else EXPLICIT
+        if re.search(r"\b(?:do\s+not|never|exclud)", clause, re.I):
+            return EXPLICIT
+        if _FIRM_AVOID.search(clause) and not _HEDGE.search(clause):
+            return EXPLICIT  # "We avoid crypto, gambling" is a stated policy, not a soft preference
+        return INFERRED if _NEG_INFERRED.search(clause) else EXPLICIT
     if _INFERRED_CUE.search(clause):
         return INFERRED
     return EXPLICIT if _EXPLICIT_CUE.search(clause) else INFERRED
@@ -191,11 +205,31 @@ def _geographies(clause: str) -> list[str]:
     return found
 
 
+_FIRM_SUFFIX = (r"(?:Ventures?|Capital|Partners|Fund|Investments?|Holdings|Group|Angels?|VC|Equity|"
+                r"Growth|Labs|Management|Advisors|Network)")
+_INVESTOR_NAME = re.compile(
+    rf"\b((?:[A-Z][\w&'.-]*\s+){{0,4}}{_FIRM_SUFFIX}(?:\s+(?:[IVX]+|Fund\s+[IVX\d]+))?)\b")
+
+
+def investor_name_in(text: str) -> str | None:
+    """The firm the thesis is written for ("Acme Ventures invests in…"), if it names one."""
+    for match in _INVESTOR_NAME.finditer(text[:600]):
+        name = match.group(1).strip()
+        words = name.split()
+        while words and words[0].lower() in {"the", "at", "we", "our", "and", "a", "an"}:
+            words = words[1:]
+        if len(words) >= 2:  # a suffix alone ("Capital") is not a name
+            return " ".join(words)
+    return None
+
+
 def interpret_thesis(text: str | None) -> ThesisInterpretation:
     result = ThesisInterpretation(method="rules")
     if not text or not text.strip():
         result.unknown_criteria = ["all criteria (no thesis provided)"]
         return result
+    result.investor_name = investor_name_in(text)
+    name_words = {w.lower() for w in (result.investor_name or "").split()}
     rules: list[ThesisRule] = []
     seen: set[tuple[str, str, bool]] = set()
 
@@ -267,38 +301,44 @@ def interpret_thesis(text: str | None) -> ThesisInterpretation:
             elif re.search(r"\bhardware\b", clause, re.I) and not re.search(r"software", clause, re.I):
                 add("product_type_preference", ["Hardware"], origin, sentence)
 
+            # A plainly stated amount or percentage is explicit unless the wording hedges it, so
+            # "Checks of $250K–$1M" and "rounds of $1M–$5M" get the same origin.
+            num_origin = INFERRED if _INFERRED_CUE.search(clause) else EXPLICIT
             for low, high, position in _amount_spans(clause):
+                origin_amt = num_origin
                 topic = _nearest_topic(clause, position)
                 if topic == "check":
                     if low is not None:
-                        add("min_check", low, origin, sentence)
+                        add("min_check", low, origin_amt, sentence)
                     if high is not None:
-                        add("max_check", high, origin, sentence)
+                        add("max_check", high, origin_amt, sentence)
                 elif topic == "round":
                     if low is not None:
-                        add("min_raise", low, origin, sentence)
+                        add("min_raise", low, origin_amt, sentence)
                     if high is not None:
-                        add("max_raise", high, origin, sentence)
+                        add("max_raise", high, origin_amt, sentence)
                 elif topic == "revenue" and low is not None:
-                    add("min_revenue", low, origin, sentence)
-                    add("traction_required", True, origin, sentence)
+                    add("min_revenue", low, origin_amt, sentence)
+                    add("traction_required", True, origin_amt, sentence)
                 elif topic == "market" and low is not None:
-                    add("min_market_size", low, origin, sentence)
+                    add("min_market_size", low, origin_amt, sentence)
             if re.search(r"billion[\s-]dollar\s+(?:markets?|opportunit)", clause, re.I):
                 add("min_market_size", 1e9, INFERRED if not _EXPLICIT_CUE.search(clause) else origin, sentence)
             if _TRACTION.search(clause):
                 add("traction_required", True, origin, sentence)
             ownership = _OWNERSHIP.search(clause)
             if ownership:
-                add("min_ownership_pct", float(ownership.group("p") or ownership.group("q")), origin, sentence)
+                add("min_ownership_pct", float(ownership.group("p") or ownership.group("q")), num_origin, sentence)
             reserve = _RESERVE.search(clause)
             if reserve:
-                add("follow_on_reserve_pct", float(reserve.group("p")), origin, sentence)
+                add("follow_on_reserve_pct", float(reserve.group("p")), num_origin, sentence)
             horizon = _HORIZON.search(clause)
             if horizon:
                 values = [int(v) for v in horizon.groups() if v]
                 add("time_horizon_years", float(max(values)), origin, sentence)
-            if _FOLLOW.search(clause):
+            if _CO_LEAD.search(clause) or re.search(r"\blead\s+or\s+follow|\bfollow\s+or\s+lead", clause, re.I):
+                add("lead_preference", LeadPreference.EITHER, origin, sentence)
+            elif _FOLLOW.search(clause):
                 add("lead_preference", LeadPreference.FOLLOW, origin, sentence)
             elif _LEAD.search(clause):
                 add("lead_preference", LeadPreference.LEAD, origin, sentence)
@@ -347,8 +387,10 @@ def interpret_thesis(text: str | None) -> ThesisInterpretation:
             themes.extend(rule.value)
     theme_keys = {k for t in themes for k in keywords(t)}
     counts: Counter[str] = Counter()
-    for raw in re.findall(r"[a-z][a-z0-9\-]{4,}", " ".join(positive_text).lower()):
-        if raw in _GENERIC_THEME_WORDS or raw in STOPWORDS or _is_criteria_word(raw):
+    theme_text = re.sub(r"\b(?:at\s+(?:least|most)|no\s+less\s+than|no\s+more\s+than)\b", " ",
+                        " ".join(positive_text).lower())
+    for raw in re.findall(r"[a-z][a-z0-9\-]{4,}", theme_text):
+        if raw in _GENERIC_THEME_WORDS or raw in STOPWORDS or _is_criteria_word(raw) or raw in name_words:
             continue
         key = next(iter(keywords(raw)), None)
         if key and key not in negative_words and key not in theme_keys:
